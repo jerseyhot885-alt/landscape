@@ -11,102 +11,28 @@ permissions:
 
 jobs:
   build:
-    name: Build LifeOS APK
     runs-on: ubuntu-latest
 
     steps:
-
-      # 1. Get the repository
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. Install Java 17
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Install Gradle 8.9
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      # 4. Check that this is actually an Android project
-      - name: Check LifeOS project
-        shell: bash
-        run: |
-          echo "===== REPOSITORY ====="
-          ls -la
-
-          echo ""
-          echo "===== GRADLE FILES ====="
-          find . -maxdepth 4 -type f \
-            \( \
-              -name "settings.gradle" \
-              -o -name "settings.gradle.kts" \
-              -o -name "build.gradle" \
-              -o -name "build.gradle.kts" \
-            \) \
-            -print
-
-          echo ""
-          echo "===== APP ====="
-
-          if [ ! -d "app" ]; then
-            echo "ERROR: app directory not found."
-            exit 1
-          fi
-
-          if [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]; then
-            echo "ERROR: app Gradle file not found."
-            exit 1
-          fi
-
-          if [ ! -f "app/src/main/AndroidManifest.xml" ]; then
-            echo "ERROR: AndroidManifest.xml not found."
-            exit 1
-          fi
-
-          echo "LifeOS Android project detected."
-
-      # 5. Build the debug APK
       - name: Build LifeOS
-        shell: bash
         run: |
-          set -e
+          gradle --no-daemon --stacktrace :app:assembleDebug
 
-          gradle \
-            --no-daemon \
-            --stacktrace \
-            :app:assembleDebug
-
-      # 6. Find the APK
-      - name: Verify APK
-        shell: bash
-        run: |
-          echo "===== SEARCHING FOR APK ====="
-
-          find . \
-            -type f \
-            -name "*.apk" \
-            -print
-
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -f "$APK" ]; then
-            echo ""
-            echo "ERROR: LifeOS APK was not created."
-            exit 1
-          fi
-
-          echo ""
-          echo "===== BUILD SUCCESSFUL ====="
-          ls -lh "$APK"
-
-      # 7. Upload APK to GitHub Actions
-      - name: Upload LifeOS APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LifeOS-Functional-APK
