@@ -22,26 +22,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      # ------------------------------------------------
-      # CREATE ANDROID PROJECT
-      # ------------------------------------------------
 
       - name: Create Android project
         shell: bash
         run: |
 
+          rm -rf app
+          rm -f build.gradle settings.gradle
+
           mkdir -p app/src/main/java/com/lifeos/app
-          mkdir -p app/src/main/res/drawable
-          mkdir -p app/src/main/res/mipmap-hdpi
-          mkdir -p app/src/main/res/mipmap-mdpi
-          mkdir -p app/src/main/res/mipmap-xhdpi
-          mkdir -p app/src/main/res/mipmap-xxhdpi
-          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          mkdir -p app/src/main/res/values
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -54,6 +48,7 @@ jobs:
 
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+
               repositories {
                   google()
                   mavenCentral()
@@ -88,17 +83,34 @@ jobs:
               }
 
               buildTypes {
+                  debug {
+                      minifyEnabled false
+                  }
+
                   release {
                       minifyEnabled false
                   }
               }
           }
 
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.7.0'
-              implementation 'androidx.activity:activity:1.10.1'
-              implementation 'androidx.core:core:1.15.0'
-          }
+          EOF
+
+          cat > app/src/main/res/values/styles.xml <<'EOF'
+          <resources>
+
+              <style name="AppTheme"
+                  parent="@android:style/Theme.Material.NoActionBar">
+
+                  <item name="android:fontFamily">sans</item>
+                  <item name="android:windowFullscreen">true</item>
+                  <item name="android:windowActionModeOverlay">true</item>
+                  <item name="android:colorAccent">#8B5CF6</item>
+                  <item name="android:navigationBarColor">#050816</item>
+                  <item name="android:statusBarColor">#050816</item>
+
+              </style>
+
+          </resources>
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -108,7 +120,7 @@ jobs:
                   android:allowBackup="true"
                   android:label="LifeOS"
                   android:theme="@style/AppTheme"
-                  android:screenOrientation="landscape">
+                  android:hardwareAccelerated="true">
 
                   <activity
                       android:name=".MainActivity"
@@ -127,31 +139,7 @@ jobs:
           </manifest>
           EOF
 
-          mkdir -p app/src/main/res/values
-
-          cat > app/src/main/res/values/styles.xml <<'EOF'
-          <resources>
-
-              <style name="AppTheme"
-                  parent="android:style/Theme.Material.NoActionBar">
-
-                  <item name="android:fontFamily">sans</item>
-                  <item name="android:windowFullscreen">true</item>
-                  <item name="android:windowActionModeOverlay">true</item>
-                  <item name="android:colorAccent">#8B5CF6</item>
-                  <item name="android:navigationBarColor">#050816</item>
-                  <item name="android:statusBarColor">#050816</item>
-
-              </style>
-
-          </resources>
-          EOF
-
-      # ------------------------------------------------
-      # CREATE MAIN ACTIVITY
-      # ------------------------------------------------
-
-      - name: Create LifeOS Activity
+      - name: Create LifeOS MainActivity
         shell: bash
         run: |
 
@@ -162,29 +150,59 @@ jobs:
           import android.os.Bundle;
           import android.graphics.Color;
           import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.view.Gravity;
-          import android.view.View;
           import android.widget.LinearLayout;
-          import android.widget.TextView;
           import android.widget.ScrollView;
+          import android.widget.TextView;
 
           public class MainActivity extends Activity {
 
-              private int dp(float value) {
-                  return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+              int dp(float value) {
+                  return (int)(value *
+                      getResources().getDisplayMetrics().density + 0.5f);
               }
 
-              private TextView text(String value, float size) {
+              TextView makeText(
+                      String value,
+                      float size
+              ) {
 
-                  TextView t = new TextView(this);
+                  TextView view = new TextView(this);
 
-                  t.setText(value);
-                  t.setTextColor(Color.WHITE);
-                  t.setTextSize(size);
-                  t.setGravity(Gravity.CENTER_VERTICAL);
-                  t.setPadding(dp(16), dp(8), dp(16), dp(8));
+                  view.setText(value);
+                  view.setTextColor(Color.WHITE);
+                  view.setTextSize(size);
+                  view.setGravity(Gravity.CENTER_VERTICAL);
+                  view.setPadding(
+                      dp(18),
+                      dp(12),
+                      dp(18),
+                      dp(12)
+                  );
 
-                  return t;
+                  return view;
+              }
+
+              GradientDrawable card() {
+
+                  GradientDrawable drawable =
+                      new GradientDrawable();
+
+                  drawable.setColor(
+                      Color.rgb(25, 20, 55)
+                  );
+
+                  drawable.setCornerRadius(
+                      dp(18)
+                  );
+
+                  drawable.setStroke(
+                      dp(1),
+                      Color.rgb(70, 55, 110)
+                  );
+
+                  return drawable;
               }
 
               @Override
@@ -192,103 +210,158 @@ jobs:
 
                   super.onCreate(savedInstanceState);
 
-                  getWindow().setStatusBarColor(Color.rgb(5,8,22));
-                  getWindow().setNavigationBarColor(Color.rgb(5,8,22));
+                  getWindow().setStatusBarColor(
+                      Color.rgb(5, 8, 22)
+                  );
 
-                  LinearLayout root = new LinearLayout(this);
+                  getWindow().setNavigationBarColor(
+                      Color.rgb(5, 8, 22)
+                  );
 
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setPadding(dp(24), dp(20), dp(24), dp(20));
-                  root.setBackgroundColor(Color.rgb(5,8,22));
+                  ScrollView scroll =
+                      new ScrollView(this);
 
-                  TextView title = text("LIFEOS", 32);
-                  title.setTypeface(Typeface.DEFAULT_BOLD);
+                  LinearLayout root =
+                      new LinearLayout(this);
+
+                  root.setOrientation(
+                      LinearLayout.VERTICAL
+                  );
+
+                  root.setPadding(
+                      dp(28),
+                      dp(22),
+                      dp(28),
+                      dp(28)
+                  );
+
+                  root.setBackgroundColor(
+                      Color.rgb(5, 8, 22)
+                  );
+
+                  TextView title =
+                      makeText("LIFEOS", 34);
+
+                  title.setTypeface(
+                      Typeface.DEFAULT_BOLD
+                  );
 
                   root.addView(title);
 
-                  TextView subtitle = text(
-                      "REAL-LIFE PROGRESSION SYSTEM",
-                      14
-                  );
+                  TextView subtitle =
+                      makeText(
+                          "REAL-LIFE PROGRESSION SYSTEM",
+                          13
+                      );
 
                   root.addView(subtitle);
 
-                  LinearLayout stats = new LinearLayout(this);
+                  LinearLayout stats =
+                      new LinearLayout(this);
 
-                  stats.setOrientation(LinearLayout.HORIZONTAL);
-                  stats.setPadding(0, dp(20), 0, dp(20));
+                  stats.setOrientation(
+                      LinearLayout.HORIZONTAL
+                  );
 
-                  String[] data = {
-                      "LEVEL 1\\n0 XP",
+                  String[] values = {
+                      "LEVEL\\n1",
+                      "XP\\n0",
                       "HP\\n100",
-                      "RANK\\nNOVICE",
-                      "QUESTS\\n0"
+                      "RANK\\nNOVICE"
                   };
 
-                  for (String s : data) {
+                  for (String value : values) {
 
-                      TextView card = text(s, 18);
+                      TextView item =
+                          makeText(value, 17);
 
-                      card.setGravity(Gravity.CENTER);
-                      card.setBackgroundColor(Color.rgb(25,20,55));
+                      item.setGravity(
+                          Gravity.CENTER
+                      );
 
-                      LinearLayout.LayoutParams p =
+                      item.setTypeface(
+                          Typeface.DEFAULT_BOLD
+                      );
+
+                      item.setBackground(
+                          card()
+                      );
+
+                      LinearLayout.LayoutParams params =
                           new LinearLayout.LayoutParams(
                               0,
-                              dp(110),
+                              dp(105),
                               1
                           );
 
-                      p.setMargins(dp(6), 0, dp(6), 0);
+                      params.setMargins(
+                          dp(5),
+                          dp(12),
+                          dp(5),
+                          dp(12)
+                      );
 
-                      stats.addView(card, p);
+                      stats.addView(
+                          item,
+                          params
+                      );
                   }
 
                   root.addView(stats);
 
-                  TextView progress = text(
-                      "PROGRESS GRAPH\\n\\n" +
-                      "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\\n" +
-                      "0 XP     0 XP     0 XP     0 XP\\n\\n" +
-                      "START YOUR PROGRESSION",
-                      18
+                  TextView graph =
+                      makeText(
+                          "PROGRESS GRAPH\\n\\n" +
+                          "╱╲      ╱╲\\n" +
+                          "  ╲  ╱    ╲\\n" +
+                          "   ╲╱      ╲\\n\\n" +
+                          "START YOUR PROGRESSION",
+                          18
+                      );
+
+                  graph.setBackground(
+                      card()
                   );
 
-                  progress.setBackgroundColor(Color.rgb(20,18,45));
-
                   root.addView(
-                      progress,
+                      graph,
                       new LinearLayout.LayoutParams(
                           -1,
-                          dp(190)
+                          dp(210)
                       )
                   );
 
-                  TextView quests = text(
-                      "DAILY QUESTS\\n\\n" +
-                      "○ Daily Habit 1\\n" +
-                      "○ Daily Habit 2\\n" +
-                      "○ Daily Habit 3\\n\\n" +
-                      "+2 XP — CLEAR ALL",
-                      18
+                  TextView quests =
+                      makeText(
+                          "DAILY QUESTS\\n\\n" +
+                          "○ Daily Habit 1\\n" +
+                          "○ Daily Habit 2\\n" +
+                          "○ Daily Habit 3\\n\\n" +
+                          "CLEAR ALL  +2 XP",
+                          18
+                      );
+
+                  quests.setBackground(
+                      card()
                   );
 
-                  quests.setPadding(
-                      dp(20),
-                      dp(20),
-                      dp(20),
-                      dp(20)
+                  LinearLayout.LayoutParams questParams =
+                      new LinearLayout.LayoutParams(
+                          -1,
+                          dp(240)
+                      );
+
+                  questParams.setMargins(
+                      0,
+                      dp(18),
+                      0,
+                      0
                   );
 
                   root.addView(
                       quests,
-                      new LinearLayout.LayoutParams(
-                          -1,
-                          dp(220)
-                      )
+                      questParams
                   );
-
-                  ScrollView scroll = new ScrollView(this);
 
                   scroll.addView(root);
 
@@ -297,23 +370,27 @@ jobs:
           }
           EOF
 
-      # ------------------------------------------------
-      # BUILD
-      # ------------------------------------------------
-
-      - name: Build LifeOS APK
+      - name: Verify Gradle project
         run: |
-          gradle --no-daemon assembleDebug
+          echo "===== PROJECT ====="
+          find . -maxdepth 5 -type f | sort
+
+          echo ""
+          echo "===== GRADLE VERSION ====="
+          gradle --version
+
+      - name: Build APK
+        run: |
+          gradle --no-daemon --stacktrace assembleDebug
 
       - name: Find APK
         run: |
-          echo "========== APK =========="
+          echo "===== APK FILE ====="
           find . -type f -name "*.apk" -print
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LifeOS-Landscape-3D-debug
-          path: |
-            app/build/outputs/apk/debug/*.apk
+          name: LifeOS-Landscape-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
