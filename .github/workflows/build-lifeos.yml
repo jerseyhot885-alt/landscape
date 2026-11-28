@@ -21,18 +21,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Make Gradle executable
-        run: chmod +x gradlew
+      - name: Check project files
+        run: |
+          echo "Repository contents:"
+          ls -la
+          echo ""
+          echo "Searching for Gradle files:"
+          find . -maxdepth 4 -type f \( -name "build.gradle" -o -name "build.gradle.kts" -o -name "settings.gradle" -o -name "settings.gradle.kts" \) -print
 
-      - name: Build Debug APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
 
-      - name: Find APK
+      - name: Show APK
         run: |
           echo "APK files:"
           find . -type f -name "*.apk" -print
@@ -42,5 +47,5 @@ jobs:
         with:
           name: LifeOS-Landscape-3D-debug
           path: |
-            app/build/outputs/apk/debug/*.apk
+            **/build/outputs/apk/debug/*.apk
           if-no-files-found: error
