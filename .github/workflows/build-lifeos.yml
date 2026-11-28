@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -21,25 +22,292 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Check project files
-        run: |
-          echo "Repository contents:"
-          ls -la
-          echo ""
-          echo "Searching for Gradle files:"
-          find . -maxdepth 4 -type f \( -name "build.gradle" -o -name "build.gradle.kts" -o -name "settings.gradle" -o -name "settings.gradle.kts" \) -print
+      # ------------------------------------------------
+      # CREATE ANDROID PROJECT
+      # ------------------------------------------------
 
-      - name: Build APK
-        run: gradle --no-daemon assembleDebug
-
-      - name: Show APK
+      - name: Create Android project
+        shell: bash
         run: |
-          echo "APK files:"
+
+          mkdir -p app/src/main/java/com/lifeos/app
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-hdpi
+          mkdir -p app/src/main/res/mipmap-mdpi
+          mkdir -p app/src/main/res/mipmap-xhdpi
+          mkdir -p app/src/main/res/mipmap-xxhdpi
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "LifeOS"
+          include(":app")
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.lifeos.app'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.lifeos.app'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.7.0'
+              implementation 'androidx.activity:activity:1.10.1'
+              implementation 'androidx.core:core:1.15.0'
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <application
+                  android:allowBackup="true"
+                  android:label="LifeOS"
+                  android:theme="@style/AppTheme"
+                  android:screenOrientation="landscape">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:screenOrientation="landscape"
+                      android:exported="true">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+
+                  </activity>
+
+              </application>
+
+          </manifest>
+          EOF
+
+          mkdir -p app/src/main/res/values
+
+          cat > app/src/main/res/values/styles.xml <<'EOF'
+          <resources>
+
+              <style name="AppTheme"
+                  parent="android:style/Theme.Material.NoActionBar">
+
+                  <item name="android:fontFamily">sans</item>
+                  <item name="android:windowFullscreen">true</item>
+                  <item name="android:windowActionModeOverlay">true</item>
+                  <item name="android:colorAccent">#8B5CF6</item>
+                  <item name="android:navigationBarColor">#050816</item>
+                  <item name="android:statusBarColor">#050816</item>
+
+              </style>
+
+          </resources>
+          EOF
+
+      # ------------------------------------------------
+      # CREATE MAIN ACTIVITY
+      # ------------------------------------------------
+
+      - name: Create LifeOS Activity
+        shell: bash
+        run: |
+
+          cat > app/src/main/java/com/lifeos/app/MainActivity.java <<'EOF'
+          package com.lifeos.app;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.ScrollView;
+
+          public class MainActivity extends Activity {
+
+              private int dp(float value) {
+                  return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+              }
+
+              private TextView text(String value, float size) {
+
+                  TextView t = new TextView(this);
+
+                  t.setText(value);
+                  t.setTextColor(Color.WHITE);
+                  t.setTextSize(size);
+                  t.setGravity(Gravity.CENTER_VERTICAL);
+                  t.setPadding(dp(16), dp(8), dp(16), dp(8));
+
+                  return t;
+              }
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+
+                  super.onCreate(savedInstanceState);
+
+                  getWindow().setStatusBarColor(Color.rgb(5,8,22));
+                  getWindow().setNavigationBarColor(Color.rgb(5,8,22));
+
+                  LinearLayout root = new LinearLayout(this);
+
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(dp(24), dp(20), dp(24), dp(20));
+                  root.setBackgroundColor(Color.rgb(5,8,22));
+
+                  TextView title = text("LIFEOS", 32);
+                  title.setTypeface(Typeface.DEFAULT_BOLD);
+
+                  root.addView(title);
+
+                  TextView subtitle = text(
+                      "REAL-LIFE PROGRESSION SYSTEM",
+                      14
+                  );
+
+                  root.addView(subtitle);
+
+                  LinearLayout stats = new LinearLayout(this);
+
+                  stats.setOrientation(LinearLayout.HORIZONTAL);
+                  stats.setPadding(0, dp(20), 0, dp(20));
+
+                  String[] data = {
+                      "LEVEL 1\\n0 XP",
+                      "HP\\n100",
+                      "RANK\\nNOVICE",
+                      "QUESTS\\n0"
+                  };
+
+                  for (String s : data) {
+
+                      TextView card = text(s, 18);
+
+                      card.setGravity(Gravity.CENTER);
+                      card.setBackgroundColor(Color.rgb(25,20,55));
+
+                      LinearLayout.LayoutParams p =
+                          new LinearLayout.LayoutParams(
+                              0,
+                              dp(110),
+                              1
+                          );
+
+                      p.setMargins(dp(6), 0, dp(6), 0);
+
+                      stats.addView(card, p);
+                  }
+
+                  root.addView(stats);
+
+                  TextView progress = text(
+                      "PROGRESS GRAPH\\n\\n" +
+                      "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\\n" +
+                      "0 XP     0 XP     0 XP     0 XP\\n\\n" +
+                      "START YOUR PROGRESSION",
+                      18
+                  );
+
+                  progress.setBackgroundColor(Color.rgb(20,18,45));
+
+                  root.addView(
+                      progress,
+                      new LinearLayout.LayoutParams(
+                          -1,
+                          dp(190)
+                      )
+                  );
+
+                  TextView quests = text(
+                      "DAILY QUESTS\\n\\n" +
+                      "○ Daily Habit 1\\n" +
+                      "○ Daily Habit 2\\n" +
+                      "○ Daily Habit 3\\n\\n" +
+                      "+2 XP — CLEAR ALL",
+                      18
+                  );
+
+                  quests.setPadding(
+                      dp(20),
+                      dp(20),
+                      dp(20),
+                      dp(20)
+                  );
+
+                  root.addView(
+                      quests,
+                      new LinearLayout.LayoutParams(
+                          -1,
+                          dp(220)
+                      )
+                  );
+
+                  ScrollView scroll = new ScrollView(this);
+
+                  scroll.addView(root);
+
+                  setContentView(scroll);
+              }
+          }
+          EOF
+
+      # ------------------------------------------------
+      # BUILD
+      # ------------------------------------------------
+
+      - name: Build LifeOS APK
+        run: |
+          gradle --no-daemon assembleDebug
+
+      - name: Find APK
+        run: |
+          echo "========== APK =========="
           find . -type f -name "*.apk" -print
 
       - name: Upload APK
@@ -47,5 +315,5 @@ jobs:
         with:
           name: LifeOS-Landscape-3D-debug
           path: |
-            **/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
