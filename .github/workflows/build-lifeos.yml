@@ -11,10 +11,11 @@ permissions:
 
 jobs:
   build:
+    name: Build LifeOS APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -28,11 +29,26 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Check project
+        run: |
+          echo "===== ROOT ====="
+          ls -la
+
+          echo "===== APP ====="
+          find app -maxdepth 6 -type f | sort
+
       - name: Build LifeOS
         run: |
-          gradle --no-daemon --stacktrace :app:assembleDebug
+          gradle --no-daemon :app:assembleDebug --console=plain
+
+      - name: Find APK
+        if: success()
+        run: |
+          echo "===== APK ====="
+          find . -type f -name "*.apk" -print
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: LifeOS-Functional-APK
