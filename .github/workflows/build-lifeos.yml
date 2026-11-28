@@ -1,4 +1,4 @@
-name: Build LifeOS APK
+name: Build LifeOS Full Version
 
 on:
   workflow_dispatch:
@@ -6,15 +6,82 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build LifeOS
+    name: Build LifeOS 2.0 Full
     runs-on: ubuntu-latest
 
     steps:
 
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Find and extract LifeOS source
+        shell: bash
+        run: |
+          set -e
+
+          ZIP=""
+
+          for f in \
+            LifeOS_FULL_VERSION_SOURCE.zip \
+            LifeOS_GitHub_Project.zip \
+            LifeOS_GitHub_Project_FINAL.zip
+          do
+            if [ -f "$f" ]; then
+              ZIP="$f"
+              break
+            fi
+          done
+
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: LifeOS source ZIP was not found."
+            echo ""
+            echo "Upload this file to the repository root:"
+            echo "LifeOS_FULL_VERSION_SOURCE.zip"
+            exit 1
+          fi
+
+          echo "Using source: $ZIP"
+
+          rm -rf _lifeos_source
+
+          mkdir -p _lifeos_source
+
+          unzip -q "$ZIP" -d _lifeos_source
+
+          if [ -d "_lifeos_source/LifeOS_GitHub_Project" ]; then
+
+            cp -a \
+              _lifeos_source/LifeOS_GitHub_Project/. \
+              ./
+
+          else
+
+            cp -a \
+              _lifeos_source/. \
+              ./
+
+          fi
+
+          rm -rf _lifeos_source
+
+          rm -f \
+            LifeOS_FULL_VERSION_SOURCE.zip \
+            LifeOS_GitHub_Project.zip \
+            LifeOS_GitHub_Project_FINAL.zip
+
+          echo ""
+          echo "===== LIFEOS PROJECT ====="
+
+          find . \
+            -maxdepth 4 \
+            -type f \
+            | sort \
+            | head -200
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -27,370 +94,61 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Create Android project
+      - name: Check Gradle project
         shell: bash
         run: |
-
-          rm -rf app
-          rm -f build.gradle settings.gradle
-
-          mkdir -p app/src/main/java/com/lifeos/app
-          mkdir -p app/src/main/res/values
-
-          cat > settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-
-          rootProject.name = "LifeOS"
-          include(":app")
-          EOF
-
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          EOF
-
-          cat > app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-          }
-
-          android {
-              namespace 'com.lifeos.app'
-              compileSdk 35
-
-              defaultConfig {
-                  applicationId 'com.lifeos.app'
-                  minSdk 23
-                  targetSdk 35
-                  versionCode 1
-                  versionName '1.0'
-              }
-
-              buildTypes {
-                  debug {
-                      minifyEnabled false
-                  }
-
-                  release {
-                      minifyEnabled false
-                  }
-              }
-          }
-
-          EOF
-
-          cat > app/src/main/res/values/styles.xml <<'EOF'
-          <resources>
-
-              <style name="AppTheme"
-                  parent="@android:style/Theme.Material.NoActionBar">
-
-                  <item name="android:fontFamily">sans</item>
-                  <item name="android:windowFullscreen">true</item>
-                  <item name="android:windowActionModeOverlay">true</item>
-                  <item name="android:colorAccent">#8B5CF6</item>
-                  <item name="android:navigationBarColor">#050816</item>
-                  <item name="android:statusBarColor">#050816</item>
-
-              </style>
-
-          </resources>
-          EOF
-
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-              <application
-                  android:allowBackup="true"
-                  android:label="LifeOS"
-                  android:theme="@style/AppTheme"
-                  android:hardwareAccelerated="true">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:screenOrientation="landscape"
-                      android:exported="true">
-
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-
-                  </activity>
-
-              </application>
-
-          </manifest>
-          EOF
-
-      - name: Create LifeOS MainActivity
-        shell: bash
-        run: |
-
-          cat > app/src/main/java/com/lifeos/app/MainActivity.java <<'EOF'
-          package com.lifeos.app;
-
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.view.Gravity;
-          import android.widget.LinearLayout;
-          import android.widget.ScrollView;
-          import android.widget.TextView;
-
-          public class MainActivity extends Activity {
-
-              int dp(float value) {
-                  return (int)(value *
-                      getResources().getDisplayMetrics().density + 0.5f);
-              }
-
-              TextView makeText(
-                      String value,
-                      float size
-              ) {
-
-                  TextView view = new TextView(this);
-
-                  view.setText(value);
-                  view.setTextColor(Color.WHITE);
-                  view.setTextSize(size);
-                  view.setGravity(Gravity.CENTER_VERTICAL);
-                  view.setPadding(
-                      dp(18),
-                      dp(12),
-                      dp(18),
-                      dp(12)
-                  );
-
-                  return view;
-              }
-
-              GradientDrawable card() {
-
-                  GradientDrawable drawable =
-                      new GradientDrawable();
-
-                  drawable.setColor(
-                      Color.rgb(25, 20, 55)
-                  );
-
-                  drawable.setCornerRadius(
-                      dp(18)
-                  );
-
-                  drawable.setStroke(
-                      dp(1),
-                      Color.rgb(70, 55, 110)
-                  );
-
-                  return drawable;
-              }
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-
-                  super.onCreate(savedInstanceState);
-
-                  getWindow().setStatusBarColor(
-                      Color.rgb(5, 8, 22)
-                  );
-
-                  getWindow().setNavigationBarColor(
-                      Color.rgb(5, 8, 22)
-                  );
-
-                  ScrollView scroll =
-                      new ScrollView(this);
-
-                  LinearLayout root =
-                      new LinearLayout(this);
-
-                  root.setOrientation(
-                      LinearLayout.VERTICAL
-                  );
-
-                  root.setPadding(
-                      dp(28),
-                      dp(22),
-                      dp(28),
-                      dp(28)
-                  );
-
-                  root.setBackgroundColor(
-                      Color.rgb(5, 8, 22)
-                  );
-
-                  TextView title =
-                      makeText("LIFEOS", 34);
-
-                  title.setTypeface(
-                      Typeface.DEFAULT_BOLD
-                  );
-
-                  root.addView(title);
-
-                  TextView subtitle =
-                      makeText(
-                          "REAL-LIFE PROGRESSION SYSTEM",
-                          13
-                      );
-
-                  root.addView(subtitle);
-
-                  LinearLayout stats =
-                      new LinearLayout(this);
-
-                  stats.setOrientation(
-                      LinearLayout.HORIZONTAL
-                  );
-
-                  String[] values = {
-                      "LEVEL\\n1",
-                      "XP\\n0",
-                      "HP\\n100",
-                      "RANK\\nNOVICE"
-                  };
-
-                  for (String value : values) {
-
-                      TextView item =
-                          makeText(value, 17);
-
-                      item.setGravity(
-                          Gravity.CENTER
-                      );
-
-                      item.setTypeface(
-                          Typeface.DEFAULT_BOLD
-                      );
-
-                      item.setBackground(
-                          card()
-                      );
-
-                      LinearLayout.LayoutParams params =
-                          new LinearLayout.LayoutParams(
-                              0,
-                              dp(105),
-                              1
-                          );
-
-                      params.setMargins(
-                          dp(5),
-                          dp(12),
-                          dp(5),
-                          dp(12)
-                      );
-
-                      stats.addView(
-                          item,
-                          params
-                      );
-                  }
-
-                  root.addView(stats);
-
-                  TextView graph =
-                      makeText(
-                          "PROGRESS GRAPH\\n\\n" +
-                          "╱╲      ╱╲\\n" +
-                          "  ╲  ╱    ╲\\n" +
-                          "   ╲╱      ╲\\n\\n" +
-                          "START YOUR PROGRESSION",
-                          18
-                      );
-
-                  graph.setBackground(
-                      card()
-                  );
-
-                  root.addView(
-                      graph,
-                      new LinearLayout.LayoutParams(
-                          -1,
-                          dp(210)
-                      )
-                  );
-
-                  TextView quests =
-                      makeText(
-                          "DAILY QUESTS\\n\\n" +
-                          "○ Daily Habit 1\\n" +
-                          "○ Daily Habit 2\\n" +
-                          "○ Daily Habit 3\\n\\n" +
-                          "CLEAR ALL  +2 XP",
-                          18
-                      );
-
-                  quests.setBackground(
-                      card()
-                  );
-
-                  LinearLayout.LayoutParams questParams =
-                      new LinearLayout.LayoutParams(
-                          -1,
-                          dp(240)
-                      );
-
-                  questParams.setMargins(
-                      0,
-                      dp(18),
-                      0,
-                      0
-                  );
-
-                  root.addView(
-                      quests,
-                      questParams
-                  );
-
-                  scroll.addView(root);
-
-                  setContentView(scroll);
-              }
-          }
-          EOF
-
-      - name: Verify Gradle project
-        run: |
-          echo "===== PROJECT ====="
-          find . -maxdepth 5 -type f | sort
+          echo "===== GRADLE FILES ====="
+
+          find . \
+            -type f \
+            \( \
+              -name "settings.gradle" \
+              -o -name "settings.gradle.kts" \
+              -o -name "build.gradle" \
+              -o -name "build.gradle.kts" \
+            \) \
+            -print
 
           echo ""
-          echo "===== GRADLE VERSION ====="
-          gradle --version
+          echo "===== APP DIRECTORY ====="
 
-      - name: Build APK
+          if [ -d "app" ]; then
+            find app -maxdepth 5 -type f | sort | head -200
+          else
+            echo "ERROR: app directory was not found."
+            exit 1
+          fi
+
+      - name: Build LifeOS Full APK
+        shell: bash
         run: |
-          gradle --no-daemon --stacktrace assembleDebug
+          gradle \
+            --no-daemon \
+            --stacktrace \
+            :app:assembleDebug
 
-      - name: Find APK
+      - name: Verify APK
+        shell: bash
         run: |
-          echo "===== APK FILE ====="
-          find . -type f -name "*.apk" -print
 
-      - name: Upload APK
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          echo ""
+          echo "===== LIFEOS APK ====="
+
+          ls -lh "$APK"
+
+          echo ""
+          echo "APK BUILD SUCCESSFUL"
+
+      - name: Upload LifeOS APK
         uses: actions/upload-artifact@v4
         with:
-          name: LifeOS-Landscape-debug
+          name: LifeOS-Full-v2-Landscape
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
